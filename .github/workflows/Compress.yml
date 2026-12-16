@@ -23,7 +23,7 @@ on:
 
 jobs:
   pipeline:
-    uses: FrendsPlatform/FrendsTasks/.github/workflows/official_task_pipeline.yml@main
+    uses: FrendsPlatform/FrendsTasks/.github/workflows/official_task_pipeline.yml@cubertura-fix
     with:
       workflow_mode: ${{ inputs.workflow_mode }}
       os: all
