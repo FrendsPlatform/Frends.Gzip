@@ -1,6 +1,6 @@
 name: Compress
 
-# contents: write is needed for the release; the pipeline lowers it to read for every job except release.
+# contents: write is needed for the release; the pipeline lowers it to read for every job except release
 permissions:
   contents: write
 
