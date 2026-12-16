@@ -1,6 +1,6 @@
 name: Compress
 
-# contents: write is needed for the release; the pipeline lowers it to read for every job except release
+# contents: write is needed for the release; the pipeline lowers it to read for every job except release.
 permissions:
   contents: write
 
@@ -23,7 +23,7 @@ on:
 
 jobs:
   pipeline:
-    uses: FrendsPlatform/FrendsTasks/.github/workflows/official_task_pipeline.yml@cubertura-fix
+    uses: FrendsPlatform/FrendsTasks/.github/workflows/official_task_pipeline.yml@main
     with:
       workflow_mode: ${{ inputs.workflow_mode }}
       os: all
