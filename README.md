@@ -1,11 +1,10 @@
-[//]: # (Update this file with actual SystemName and ActionName)
-# Frends.{SystemName}
+# Frends.Gzip
 
-Frends tasks for {SystemName} related operations.
+Frends tasks for Gzip related operations.
 
 # Tasks
 
-- [Frends.{SystemName}.{ActionName}](Frends.{SystemName}.{ActionName}/README.md)
+- [Frends.Gzip.Compress](Frends.Gzip.Compress/README.md)
 
 # Contributing
 
