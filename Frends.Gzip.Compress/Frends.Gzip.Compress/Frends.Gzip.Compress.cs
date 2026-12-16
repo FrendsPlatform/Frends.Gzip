@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using Frends.Gzip.Compress.Definitions;
 using Frends.Gzip.Compress.Helpers;
 
@@ -10,39 +10,36 @@ namespace Frends.Gzip.Compress;
 public static class Gzip
 {
     /// <summary>
-    /// Frends task to compress files in gzip format
+    /// Frends task to compress files or bytes in gzip format.
     /// [Documentation](https://tasks.frends.com/tasks/frends-tasks/Frends-Gzip-Compress)
     /// </summary>
     /// <param name="input">Essential parameters.</param>
-    /// <param name="connection">Connection parameters.</param>
     /// <param name="options">Additional parameters.</param>
     /// <param name="cancellationToken">A cancellation token provided by Frends Platform.</param>
-    /// <returns>object { bool Success, string Output, object Error { string Message, Exception AdditionalInfo } }</returns>
-    // TODO: Remove Connection parameter if the task does not make connections
-    public static Result Compress(
+    /// <returns>object { bool Success, string Path, byte[] Data, object Error { string Message, Exception AdditionalInfo } }</returns>
+    public static async Task<Result> Compress(
         [PropertyTab] Input input,
-        [PropertyTab] Connection connection,
         [PropertyTab] Options options,
         CancellationToken cancellationToken)
     {
         try
         {
-            ValidationHandler.Run(input, connection, options);
-
-            // Cancellation token should be provided to methods that support it
-            // and checked during long-running operations, e.g., loops
+            ValidationHandler.Run(input, options);
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (input.Repeat < 0)
-                throw new Exception("Repeat count cannot be negative.");
-
-            var output = string.Join(options.Delimiter, Enumerable.Repeat(input.Content, input.Repeat));
-
-            return new Result
+            return input.InputType switch
             {
-                Success = true,
-                Output = output,
-                Error = null,
+                InputType.File => new Result
+                {
+                    Success = true,
+                    Path = await GzipHandler.CompressFile(input, options, cancellationToken),
+                },
+                InputType.Bytes => new Result
+                {
+                    Success = true,
+                    Data = await GzipHandler.CompressBytes(input.SourceBytes, cancellationToken),
+                },
+                _ => throw new NotSupportedException($"Input type {input.InputType} is not supported."),
             };
         }
         catch (Exception ex)

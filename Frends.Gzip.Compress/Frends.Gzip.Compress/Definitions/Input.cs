@@ -1,5 +1,6 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Frends.Gzip.Compress.Attributes;
 
 namespace Frends.Gzip.Compress.Definitions;
 
@@ -9,18 +10,37 @@ namespace Frends.Gzip.Compress.Definitions;
 public class Input
 {
     /// <summary>
-    /// The input string to be repeated and output.
+    /// Defines whether the task works on files or on bytes in memory.
     /// </summary>
-    /// <example>foobar</example>
-    [DisplayFormat(DataFormatString = "Text")]
-    [DefaultValue("Lorem ipsum dolor sit amet.")]
-    [Required]
-    public string Content { get; set; } = string.Empty;
+    /// <example>File</example>
+    [DefaultValue(InputType.File)]
+    public InputType InputType { get; set; } = InputType.File;
 
     /// <summary>
-    /// Number of times to repeat the input string.
+    /// Full path of the source file.
     /// </summary>
-    /// <example>2</example>
-    [DefaultValue(3)]
-    public int Repeat { get; set; }
+    /// <example>C:\data\report.csv</example>
+    [UIHint(nameof(InputType), "", InputType.File)]
+    [RequiredIf(nameof(InputType), InputType.File)]
+    [DisplayFormat(DataFormatString = "Text")]
+    [DefaultValue("")]
+    public string SourceFile { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Source data. Note that the whole content is held in memory, so use File mode for large data.
+    /// </summary>
+    /// <example>#result[ReadFile].Data</example>
+    [UIHint(nameof(InputType), "", InputType.Bytes)]
+    [RequiredIf(nameof(InputType), InputType.Bytes)]
+    [DisplayFormat(DataFormatString = "Expression")]
+    public byte[] SourceBytes { get; set; } = [];
+
+    /// <summary>
+    /// Full path of the target file. When empty, the source file path with the .gz extension appended is used.
+    /// </summary>
+    /// <example>C:\data\output\report.csv.gz</example>
+    [UIHint(nameof(InputType), "", InputType.File)]
+    [DisplayFormat(DataFormatString = "Text")]
+    [DefaultValue("")]
+    public string TargetFile { get; set; } = string.Empty;
 }

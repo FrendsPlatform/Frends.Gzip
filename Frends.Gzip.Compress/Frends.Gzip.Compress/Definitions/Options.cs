@@ -9,23 +9,22 @@ namespace Frends.Gzip.Compress.Definitions;
 public class Options
 {
     /// <summary>
-    /// Delimiter to use between the repeated strings.
+    /// What should happen if a file with the same name already exists in the target location.
+    /// Ignored when InputType is Bytes.
+    /// * Throw - Throw an error and do not create the target file
+    /// * Overwrite - Overwrite the target file
+    /// * Rename - Append a number to the file name, for example report(1).csv.gz
     /// </summary>
-    /// <example>,</example>
-    [DisplayFormat(DataFormatString = "Text")]
-    [DefaultValue(" ")]
-    public string Delimiter { get; set; }
+    /// <example>Overwrite</example>
+    [DefaultValue(FileExistsAction.Throw)]
+    public FileExistsAction IfTargetFileExists { get; set; } = FileExistsAction.Throw;
 
     /// <summary>
-    /// Whether to continue processing remaining files when a single item fails. If false, the task stops on the first failure
-    /// (local filesystem tasks roll back everything processed in the current run, remote tasks keep already completed operations).
-    /// If true, the failure is recorded per item and the remaining files are still processed.
+    /// Delete the source file after a successful operation. Ignored when InputType is Bytes.
     /// </summary>
     /// <example>false</example>
-    // TODO: Remove this property if the task does not process batches of files (upload, download, copy, move),
-    // e.g. message queue or event-driven tasks.
     [DefaultValue(false)]
-    public bool ContinueOnFailure { get; set; } = false;
+    public bool DeleteSourceFile { get; set; }
 
     /// <summary>
     /// Whether to throw an error on failure.
@@ -37,8 +36,8 @@ public class Options
     /// <summary>
     /// Overrides the error message on failure.
     /// </summary>
-    /// <example>Custom error message</example>
-    [DisplayFormat(DataFormatString = "Text")]
+    /// <example>Gzip operation failed.</example>
     [DefaultValue("")]
+    [DisplayFormat(DataFormatString = "Text")]
     public string ErrorMessageOnFailure { get; set; } = string.Empty;
 }

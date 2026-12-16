@@ -1,27 +1,36 @@
-using dotenv.net;
 using Frends.Gzip.Compress.Definitions;
+using NUnit.Framework;
 
 namespace Frends.Gzip.Compress.Tests;
 
 internal abstract class TestBase
 {
-    internal TestBase()
+    protected string TestDir { get; private set; }
+
+    [SetUp]
+    public void CreateTestDir()
     {
-        // TODO: Here you can load environment variables used in tests
-        DotEnv.Load();
-        SecretKey = GetEnvVar("FRENDS_SECRET_KEY");
+        TestDir = Path.Combine(Path.GetTempPath(), "gzip-compress-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(TestDir);
     }
 
-    // TODO: Replace with your secret key or remove if not needed
-    protected string SecretKey { get; set; }
+    [TearDown]
+    public void DeleteTestDir()
+    {
+        if (Directory.Exists(TestDir)) Directory.Delete(TestDir, true);
+    }
 
-    protected static Input DefaultInput() => new();
+    protected static Input FileInput(string source, string target = null) => new()
+    {
+        InputType = InputType.File,
+        SourceFile = source,
+        TargetFile = target,
+    };
 
-    protected static Connection DefaultConnection() => new();
-
-    protected static Options DefaultOptions() => new();
-
-    private static string GetEnvVar(string name) => Environment.GetEnvironmentVariable(name) ??
-                                                    throw new InvalidOperationException(
-                                                        $"Missing required env var: {name}");
+    protected string WriteSource(string name, string content)
+    {
+        var path = Path.Combine(TestDir, name);
+        File.WriteAllText(path, content);
+        return path;
+    }
 }
