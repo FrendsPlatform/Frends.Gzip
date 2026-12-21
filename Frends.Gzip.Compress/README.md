@@ -1,6 +1,6 @@
 # Frends.Gzip.Compress
 
-Frends task to compress files in gzip format
+Frends task to compress files, directories, or bytes in gzip format
 
 [![Build status](https://github.com/FrendsPlatform/Frends.Gzip/actions/workflows/Compress.yml/badge.svg)](https://github.com/FrendsPlatform/Frends.Gzip/actions/workflows/Compress.yml)
 ![Code Coverage](https://app-github-custom-badges.azurewebsites.net/Badge?key=FrendsPlatform/Frends.Gzip/Frends.Gzip.Compress|main)

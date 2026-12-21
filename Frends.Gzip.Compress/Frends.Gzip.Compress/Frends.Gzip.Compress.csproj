@@ -10,7 +10,7 @@
         <PackageTags>Frends</PackageTags>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <Description>Frends task to compress files in gzip format</Description>
+        <Description>Frends task to compress files, directories, or bytes in gzip format</Description>
         <PackageProjectUrl>https://frends.com/</PackageProjectUrl>
         <RepositoryUrl>https://github.com/FrendsPlatform/Frends.Gzip/tree/main/Frends.Gzip.Compress</RepositoryUrl>
         <Nullable>disable</Nullable>

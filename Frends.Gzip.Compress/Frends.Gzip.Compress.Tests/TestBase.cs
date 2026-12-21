@@ -23,8 +23,8 @@ internal abstract class TestBase
     protected static Input FileInput(string source, string target = null) => new()
     {
         InputType = InputType.File,
-        SourceFile = source,
-        TargetFile = target,
+        SourcePath = source,
+        TargetPath = target,
     };
 
     protected string WriteSource(string name, string content)

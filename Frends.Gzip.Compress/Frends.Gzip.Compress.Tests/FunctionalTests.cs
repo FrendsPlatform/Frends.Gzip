@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;
 using Frends.Gzip.Compress.Definitions;
@@ -38,13 +39,75 @@ internal class FunctionalTests : TestBase
     }
 
     [Test]
+    public async Task File_TarballOption_ShouldTarSourceFileBeforeGzipCompression()
+    {
+        var source = WriteSource("report.csv", "a,b,c");
+
+        var result = await Gzip.Compress(
+            FileInput(source),
+            new Options { Tarball = true },
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Path, Is.EqualTo(source + ".tar.gz"));
+        using var archiveStream = new MemoryStream(DecompressBytes(await File.ReadAllBytesAsync(result.Path)));
+        using var reader = new TarReader(archiveStream);
+        var entry = reader.GetNextEntry();
+
+        Assert.That(entry.Name, Is.EqualTo("report.csv"));
+        using var contentReader = new StreamReader(entry.DataStream, Encoding.UTF8);
+        Assert.That(contentReader.ReadToEnd(), Is.EqualTo("a,b,c"));
+    }
+
+    [Test]
+    public async Task Directory_TarballOption_ShouldIncludeRootAndNestedFiles()
+    {
+        var source = Path.Combine(TestDir, "input");
+        Directory.CreateDirectory(Path.Combine(source, "nested"));
+        await File.WriteAllTextAsync(Path.Combine(source, "nested", "data.txt"), "directory data");
+        await Assert.ThrowsAsync<ArgumentException>(async () => await Gzip.Compress(
+            FileInput(source),
+            new Options(),
+            CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(async () => await Gzip.Compress(
+            FileInput(source, Path.Combine(source, "archive.tar.gz")),
+            new Options { Tarball = true },
+            CancellationToken.None));
+
+        var result = await Gzip.Compress(
+            FileInput(source),
+            new Options { Tarball = true },
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Path, Is.EqualTo(source + ".tar.gz"));
+        using var archiveStream = new MemoryStream(DecompressBytes(await File.ReadAllBytesAsync(result.Path)));
+        using var reader = new TarReader(archiveStream);
+        var entries = new List<TarEntry>();
+        TarEntry entry;
+        while ((entry = reader.GetNextEntry()) != null)
+            entries.Add(entry);
+
+        Assert.That(entries.Select(e => e.Name), Is.EquivalentTo(new[]
+        {
+            "input",
+            "input/nested",
+            "input/nested/data.txt",
+        }));
+        using var contentReader = new StreamReader(
+            entries.Single(e => e.Name == "input/nested/data.txt").DataStream,
+            Encoding.UTF8);
+        Assert.That(contentReader.ReadToEnd(), Is.EqualTo("directory data"));
+    }
+
+    [Test]
     public async Task File_ShouldDeleteSourceWhenRequested()
     {
         var source = WriteSource("delete.txt", "data");
 
         var result = await Gzip.Compress(
             FileInput(source),
-            new Options { DeleteSourceFile = true },
+            new Options { DeleteSource = true },
             CancellationToken.None);
 
         Assert.That(result.Success, Is.True);
@@ -132,8 +195,15 @@ internal class FunctionalTests : TestBase
 
     private static string Decompress(byte[] data)
     {
-        using var gzip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
-        using var reader = new StreamReader(gzip, Encoding.UTF8);
+        using var reader = new StreamReader(new MemoryStream(DecompressBytes(data)), Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    private static byte[] DecompressBytes(byte[] data)
+    {
+        using var gzip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        gzip.CopyTo(output);
+        return output.ToArray();
     }
 }

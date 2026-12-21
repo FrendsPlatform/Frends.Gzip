@@ -17,14 +17,14 @@ public class Input
     public InputType InputType { get; set; } = InputType.File;
 
     /// <summary>
-    /// Full path of the source file.
+    /// Full path of the source file or directory. Directories can only be compressed when Options.Tarball is enabled.
     /// </summary>
     /// <example>C:\data\report.csv</example>
     [UIHint(nameof(InputType), "", InputType.File)]
     [RequiredIf(nameof(InputType), InputType.File)]
     [DisplayFormat(DataFormatString = "Text")]
     [DefaultValue("")]
-    public string SourceFile { get; set; } = string.Empty;
+    public string SourcePath { get; set; } = string.Empty;
 
     /// <summary>
     /// Source data. Note that the whole content is held in memory, so use File mode for large data.
@@ -36,11 +36,11 @@ public class Input
     public byte[] SourceBytes { get; set; } = [];
 
     /// <summary>
-    /// Full path of the target file. When empty, the source file path with the .gz extension appended is used.
+    /// Full path of the target file. When empty, the source path with the .gz extension appended is used, or .tar.gz when Options.Tarball is enabled.
     /// </summary>
-    /// <example>C:\data\output\report.csv.gz</example>
+    /// <example>C:\data\output\report.csv.tar.gz</example>
     [UIHint(nameof(InputType), "", InputType.File)]
     [DisplayFormat(DataFormatString = "Text")]
     [DefaultValue("")]
-    public string TargetFile { get; set; } = string.Empty;
+    public string TargetPath { get; set; } = string.Empty;
 }

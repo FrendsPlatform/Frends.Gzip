@@ -10,7 +10,7 @@ namespace Frends.Gzip.Compress;
 public static class Gzip
 {
     /// <summary>
-    /// Frends task to compress files or bytes in gzip format.
+    /// Frends task to compress files, directories, or bytes in gzip format.
     /// [Documentation](https://tasks.frends.com/tasks/frends-tasks/Frends-Gzip-Compress)
     /// </summary>
     /// <param name="input">Essential parameters.</param>

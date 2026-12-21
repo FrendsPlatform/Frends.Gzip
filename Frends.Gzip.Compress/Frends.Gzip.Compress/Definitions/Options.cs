@@ -9,6 +9,21 @@ namespace Frends.Gzip.Compress.Definitions;
 public class Options
 {
     /// <summary>
+    /// Create a tar archive from the source path before compressing it with gzip. Supports files and directories.
+    /// Ignored when InputType is Bytes. Directory archives include the source directory as their root folder.
+    /// </summary>
+    /// <example>false</example>
+    [DefaultValue(false)]
+    public bool Tarball { get; set; }
+
+    /// <summary>
+    /// Delete the source file or directory after a successful operation. Ignored when InputType is Bytes.
+    /// </summary>
+    /// <example>false</example>
+    [DefaultValue(false)]
+    public bool DeleteSource { get; set; }
+
+    /// <summary>
     /// What should happen if a file with the same name already exists in the target location.
     /// Ignored when InputType is Bytes.
     /// * Throw - Throw an error and do not create the target file
@@ -18,13 +33,6 @@ public class Options
     /// <example>Overwrite</example>
     [DefaultValue(FileExistsAction.Throw)]
     public FileExistsAction IfTargetFileExists { get; set; } = FileExistsAction.Throw;
-
-    /// <summary>
-    /// Delete the source file after a successful operation. Ignored when InputType is Bytes.
-    /// </summary>
-    /// <example>false</example>
-    [DefaultValue(false)]
-    public bool DeleteSourceFile { get; set; }
 
     /// <summary>
     /// Whether to throw an error on failure.
