@@ -1,5 +1,6 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Frends.Gzip.Decompress.Attributes;
 
 namespace Frends.Gzip.Decompress.Definitions;
 
@@ -9,18 +10,38 @@ namespace Frends.Gzip.Decompress.Definitions;
 public class Input
 {
     /// <summary>
-    /// The input string to be repeated and output.
+    /// Defines whether the task works on files or on bytes in memory.
     /// </summary>
-    /// <example>foobar</example>
-    [DisplayFormat(DataFormatString = "Text")]
-    [DefaultValue("Lorem ipsum dolor sit amet.")]
-    [Required]
-    public string Content { get; set; } = string.Empty;
+    /// <example>File</example>
+    [DefaultValue(InputType.File)]
+    public InputType InputType { get; set; } = InputType.File;
 
     /// <summary>
-    /// Number of times to repeat the input string.
+    /// Full path of the gzip file to decompress.
     /// </summary>
-    /// <example>2</example>
-    [DefaultValue(3)]
-    public int Repeat { get; set; }
+    /// <example>C:\data\report.csv.gz</example>
+    [UIHint(nameof(InputType), "", InputType.File)]
+    [RequiredIf(nameof(InputType), InputType.File)]
+    [DisplayFormat(DataFormatString = "Text")]
+    [DefaultValue("")]
+    public string SourcePath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gzip compressed data. Note that the whole content is held in memory, so use File mode for large data.
+    /// </summary>
+    /// <example>#result[ReadFile].Data</example>
+    [UIHint(nameof(InputType), "", InputType.Bytes)]
+    [RequiredIf(nameof(InputType), InputType.Bytes)]
+    [DisplayFormat(DataFormatString = "Expression")]
+    public byte[] SourceBytes { get; set; } = [];
+
+    /// <summary>
+    /// Full path of the target file, or of the target directory when Options.Tarball is enabled.
+    /// When empty, the source path without the .gz (or .tar.gz when Options.Tarball is enabled) extension is used.
+    /// </summary>
+    /// <example>C:\data\output\report.csv</example>
+    [UIHint(nameof(InputType), "", InputType.File)]
+    [DisplayFormat(DataFormatString = "Text")]
+    [DefaultValue("")]
+    public string TargetPath { get; set; } = string.Empty;
 }

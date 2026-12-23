@@ -28,15 +28,5 @@ jobs:
       # Empty on push; the pipeline then derives the mode from the branch (default branch -> main, otherwise work).
       workflow_mode: ${{ inputs.workflow_mode }}
       os: all
-      use_frends_sources: true
       workdir: Frends.Gzip.Decompress
-      env_var_name_1: FOO
-      env_var_name_2: BAR
-      # TODO: Remove this comments from official task workflow.
-      # Custom feeds (optional). Replace use_frends_sources above with your own feeds:
-      #   source_feed_url: https://nuget.example.com/v3/index.json        # restores packages at build time
-      #   target_feed_url: https://nuget.example.com/target/v3/index.json # publishes here in every workflow_mode
-      # Each custom URL requires its own key, stored as a repo/org secret (never falls back to the org TASKS_*/FSP_* keys):
-      #   SOURCE_FEED_API_KEY (when source_feed_url is set), TARGET_FEED_API_KEY (when target_feed_url is set)
-    # Org secrets/vars (BADGE_SERVICE_API_KEY, FSP_*) and the secrets named in env_var_name_N are read by the pipeline.
     secrets: inherit

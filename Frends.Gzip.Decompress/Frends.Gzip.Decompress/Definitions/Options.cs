@@ -9,23 +9,30 @@ namespace Frends.Gzip.Decompress.Definitions;
 public class Options
 {
     /// <summary>
-    /// Delimiter to use between the repeated strings.
-    /// </summary>
-    /// <example>,</example>
-    [DisplayFormat(DataFormatString = "Text")]
-    [DefaultValue(" ")]
-    public string Delimiter { get; set; }
-
-    /// <summary>
-    /// Whether to continue processing remaining files when a single item fails. If false, the task stops on the first failure
-    /// (local filesystem tasks roll back everything processed in the current run, remote tasks keep already completed operations).
-    /// If true, the failure is recorded per item and the remaining files are still processed.
+    /// Treat the decompressed data as a tar archive and extract it into the target directory.
+    /// Ignored when InputType is Bytes. Archives created by the Compress task contain the original directory as their root folder.
     /// </summary>
     /// <example>false</example>
-    // TODO: Remove this property if the task does not process batches of files (upload, download, copy, move),
-    // e.g. message queue or event-driven tasks.
     [DefaultValue(false)]
-    public bool ContinueOnFailure { get; set; } = false;
+    public bool Tarball { get; set; }
+
+    /// <summary>
+    /// Delete the source file after a successful operation. Ignored when InputType is Bytes.
+    /// </summary>
+    /// <example>false</example>
+    [DefaultValue(false)]
+    public bool DeleteSource { get; set; }
+
+    /// <summary>
+    /// What should happen if a file or directory with the same name already exists in the target location.
+    /// Ignored when InputType is Bytes.
+    /// * Throw - Throw an error and do not create the target
+    /// * Overwrite - Overwrite the target file, or extract into the existing target directory overwriting files with the same name
+    /// * Rename - Append a number to the target name, for example report(1).csv
+    /// </summary>
+    /// <example>Overwrite</example>
+    [DefaultValue(FileExistsAction.Throw)]
+    public FileExistsAction IfTargetFileExists { get; set; } = FileExistsAction.Throw;
 
     /// <summary>
     /// Whether to throw an error on failure.
@@ -37,8 +44,8 @@ public class Options
     /// <summary>
     /// Overrides the error message on failure.
     /// </summary>
-    /// <example>Custom error message</example>
-    [DisplayFormat(DataFormatString = "Text")]
+    /// <example>Gzip operation failed.</example>
     [DefaultValue("")]
+    [DisplayFormat(DataFormatString = "Text")]
     public string ErrorMessageOnFailure { get; set; } = string.Empty;
 }

@@ -1,6 +1,6 @@
 # Frends.Gzip.Decompress
 
-Task to decompress files, directories or bytes in gzip format
+Frends task to decompress files, directories, or bytes in gzip format
 
 [![Build status](https://github.com/FrendsPlatform/Frends.Gzip/actions/workflows/Decompress.yml/badge.svg)](https://github.com/FrendsPlatform/Frends.Gzip/actions/workflows/Decompress.yml)
 ![Code Coverage](https://app-github-custom-badges.azurewebsites.net/Badge?key=FrendsPlatform/Frends.Gzip/Frends.Gzip.Decompress|main)
