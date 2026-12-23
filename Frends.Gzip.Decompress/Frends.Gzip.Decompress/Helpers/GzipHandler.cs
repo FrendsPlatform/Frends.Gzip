@@ -1,7 +1,8 @@
 using System.Formats.Tar;
-using System.IO.Compression;
 using System.Text;
 using Frends.Gzip.Decompress.Definitions;
+using ICSharpCode.SharpZipLib;
+using ICSharpCode.SharpZipLib.GZip;
 
 namespace Frends.Gzip.Decompress.Helpers;
 
@@ -10,7 +11,7 @@ internal static class GzipHandler
     internal static async Task<byte[]> DecompressBytes(byte[] source, CancellationToken cancellationToken)
     {
         using var input = new MemoryStream(source);
-        await using var gzip = new GZipStream(input, CompressionMode.Decompress);
+        await using var gzip = new GZipInputStream(input);
         using var output = new MemoryStream();
         await gzip.CopyToAsync(output, cancellationToken);
         return output.ToArray();
@@ -89,7 +90,7 @@ internal static class GzipHandler
         try
         {
             await using (var sourceStream = OpenSource(source))
-            await using (var gzip = new GZipStream(sourceStream, CompressionMode.Decompress))
+            await using (var gzip = new GZipInputStream(sourceStream))
             await using (var tempStream = new FileStream(
                              temp,
                              FileMode.CreateNew,
@@ -153,10 +154,10 @@ internal static class GzipHandler
         try
         {
             await using var sourceStream = OpenSource(source);
-            await using var gzip = new GZipStream(sourceStream, CompressionMode.Decompress);
+            await using var gzip = new GZipInputStream(sourceStream);
             read = await gzip.ReadAtLeastAsync(header, blockSize, false, cancellationToken);
         }
-        catch (InvalidDataException ex)
+        catch (SharpZipBaseException ex)
         {
             throw new InvalidDataException($"Source file is not a valid gzip file: {source}", ex);
         }
@@ -168,7 +169,7 @@ internal static class GzipHandler
         }
 
         await using var linkSourceStream = OpenSource(source);
-        await using var linkGzip = new GZipStream(linkSourceStream, CompressionMode.Decompress);
+        await using var linkGzip = new GZipInputStream(linkSourceStream);
         await using var reader = new TarReader(linkGzip);
         while (await reader.GetNextEntryAsync(copyData: false, cancellationToken) is { } entry)
         {
@@ -199,9 +200,12 @@ internal static class GzipHandler
         CancellationToken cancellationToken)
     {
         await using var sourceStream = OpenSource(source);
-        await using var gzip = new GZipStream(sourceStream, CompressionMode.Decompress);
+        await using var gzip = new GZipInputStream(sourceStream);
         Directory.CreateDirectory(destination);
         await TarFile.ExtractToDirectoryAsync(gzip, destination, false, cancellationToken);
+
+        // TarFile can stop before the gzip trailer; reading to the end validates it (truncation, CRC, size).
+        await gzip.CopyToAsync(Stream.Null, cancellationToken);
     }
 
     private static void EnsureNoReparsePoints(string directory)

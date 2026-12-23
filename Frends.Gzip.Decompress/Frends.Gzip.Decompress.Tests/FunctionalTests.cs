@@ -2,6 +2,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;
 using Frends.Gzip.Decompress.Definitions;
+using ICSharpCode.SharpZipLib.GZip;
 using NUnit.Framework;
 
 namespace Frends.Gzip.Decompress.Tests;
@@ -103,7 +104,7 @@ internal class FunctionalTests : TestBase
             FileInput(corrupt, corrupt),
             new Options(),
             CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidDataException>(async () => await Gzip.Decompress(
+        await Assert.ThrowsAsync<GZipException>(async () => await Gzip.Decompress(
             FileInput(corrupt, Path.Combine(TestDir, "out.txt")),
             new Options(),
             CancellationToken.None));
@@ -314,6 +315,101 @@ internal class FunctionalTests : TestBase
 
         Assert.That(File.Exists(source), Is.False);
         Assert.That(File.Exists(Path.Combine(TestDir, "archive", "a.txt")), Is.True);
+    }
+
+    [Test]
+    public async Task Bytes_TruncatedInput_ShouldFail()
+    {
+        var compressed = Compress(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("hello gzip\n", 5000))));
+
+        foreach (var cut in new[] { 1, 8, compressed.Length / 2 })
+        {
+            var input = new Input
+            {
+                InputType = InputType.Bytes,
+                SourceBytes = compressed[..^cut],
+            };
+
+            var result = await Gzip.Decompress(
+                input,
+                new Options { ThrowErrorOnFailure = false },
+                CancellationToken.None);
+
+            Assert.That(result.Success, Is.False, $"Cut of {cut} bytes should fail");
+            Assert.That(result.Data, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task Bytes_ConcatenatedMembers_ShouldDecompressAll()
+    {
+        var input = new Input
+        {
+            InputType = InputType.Bytes,
+            SourceBytes = [.. Compress("first,"u8.ToArray()), .. Compress("second"u8.ToArray())],
+        };
+
+        var result = await Gzip.Decompress(input, new Options(), CancellationToken.None);
+
+        Assert.That(Encoding.UTF8.GetString(result.Data), Is.EqualTo("first,second"));
+    }
+
+    [Test]
+    public async Task File_TruncatedInput_ShouldKeepExistingTargetAndSource()
+    {
+        var source = WriteGzip("report.csv.gz", string.Concat(Enumerable.Repeat("a,b,c\n", 100_000)));
+        var bytes = await File.ReadAllBytesAsync(source);
+        await File.WriteAllBytesAsync(source, bytes[..^8]);
+        var target = Path.Combine(TestDir, "report.csv");
+        await File.WriteAllTextAsync(target, "old");
+
+        var result = await Gzip.Decompress(
+            FileInput(source),
+            new Options
+            {
+                IfTargetFileExists = FileExistsAction.Overwrite,
+                DeleteSource = true,
+                ThrowErrorOnFailure = false,
+            },
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(await File.ReadAllTextAsync(target), Is.EqualTo("old"));
+        Assert.That(File.Exists(source), Is.True);
+        Assert.That(Directory.GetFiles(TestDir, ".*.tmp"), Is.Empty);
+    }
+
+    [Test]
+    public async Task File_Tarball_TruncatedInput_ShouldKeepExistingTargetAndSource()
+    {
+        var source = Path.Combine(TestDir, "archive.tar.gz");
+        WriteTarGz(source, ("report.csv", "new"));
+        var bytes = await File.ReadAllBytesAsync(source);
+        var target = Path.Combine(TestDir, "archive");
+        Directory.CreateDirectory(target);
+        await File.WriteAllTextAsync(Path.Combine(target, "report.csv"), "old");
+
+        // Cutting only the gzip trailer leaves a complete tar archive, which must still be rejected.
+        foreach (var cut in new[] { 8, bytes.Length / 2 })
+        {
+            await File.WriteAllBytesAsync(source, bytes[..^cut]);
+
+            var result = await Gzip.Decompress(
+                FileInput(source),
+                new Options
+                {
+                    Tarball = true,
+                    IfTargetFileExists = FileExistsAction.Overwrite,
+                    DeleteSource = true,
+                    ThrowErrorOnFailure = false,
+                },
+                CancellationToken.None);
+
+            Assert.That(result.Success, Is.False, $"Cut of {cut} bytes should fail");
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(target, "report.csv")), Is.EqualTo("old"));
+            Assert.That(File.Exists(source), Is.True);
+            Assert.That(Directory.GetFileSystemEntries(TestDir, ".*.tmp"), Is.Empty);
+        }
     }
 
     [Test]
