@@ -1,4 +1,5 @@
 using System.Formats.Tar;
+using System.IO.Compression;
 using System.Text;
 using Frends.Gzip.Decompress.Definitions;
 using NUnit.Framework;
@@ -197,6 +198,82 @@ internal class FunctionalTests : TestBase
         Assert.That(overwritten.Path, Is.EqualTo(target));
         Assert.That(await File.ReadAllTextAsync(Path.Combine(target, "report.csv")), Is.EqualTo("new"));
         Assert.That(await File.ReadAllTextAsync(Path.Combine(target, "keep.txt")), Is.EqualTo("keep"));
+    }
+
+    [Test]
+    public async Task File_Tarball_TargetWithTrailingSeparator_ShouldUseDirectoryTarget()
+    {
+        var source = Path.Combine(TestDir, "archive.tar.gz");
+        WriteTarGz(source, ("a.txt", "data"));
+        var target = Path.Combine(TestDir, "new-target") + Path.DirectorySeparatorChar;
+
+        var result = await Gzip.Decompress(
+            FileInput(source, target),
+            new Options { Tarball = true },
+            CancellationToken.None);
+
+        Assert.That(result.Path, Is.EqualTo(Path.Combine(TestDir, "new-target")));
+        Assert.That(await File.ReadAllTextAsync(Path.Combine(result.Path, "a.txt")), Is.EqualTo("data"));
+    }
+
+    [Test]
+    public async Task File_Tarball_WithSymbolicLink_ShouldFailBeforeExtraction()
+    {
+        var source = Path.Combine(TestDir, "linked.tar.gz");
+        await using (var file = File.Create(source))
+        await using (var gzip = new GZipStream(file, CompressionLevel.Optimal))
+        await using (var writer = new TarWriter(gzip))
+        {
+            await writer.WriteEntryAsync(new PaxTarEntry(TarEntryType.SymbolicLink, "first") { LinkName = "second" });
+            await writer.WriteEntryAsync(
+                new PaxTarEntry(TarEntryType.SymbolicLink, "second") { LinkName = "../outside" });
+        }
+
+        var target = Path.Combine(TestDir, "target");
+        var result = await Gzip.Decompress(
+            FileInput(source, target),
+            new Options
+            {
+                Tarball = true,
+                ThrowErrorOnFailure = false,
+            },
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(Directory.Exists(target), Is.False);
+    }
+
+    [Test]
+    public async Task File_Tarball_OverwriteWithExistingSymbolicLink_ShouldFailBeforeMerge()
+    {
+        var source = Path.Combine(TestDir, "archive.tar.gz");
+        WriteTarGz(source, ("linked/escape.txt", "outside"));
+        var target = Path.Combine(TestDir, "target");
+        var outside = Path.Combine(TestDir, "outside");
+        Directory.CreateDirectory(target);
+        Directory.CreateDirectory(outside);
+        var link = Path.Combine(target, "linked");
+        try
+        {
+            Directory.CreateSymbolicLink(link, outside);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
+        {
+            Assert.Ignore($"Creating a directory symbolic link is not supported: {ex.Message}");
+        }
+
+        var result = await Gzip.Decompress(
+            FileInput(source, target),
+            new Options
+            {
+                Tarball = true,
+                IfTargetFileExists = FileExistsAction.Overwrite,
+                ThrowErrorOnFailure = false,
+            },
+            CancellationToken.None);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(File.Exists(Path.Combine(outside, "escape.txt")), Is.False);
     }
 
     [Test]

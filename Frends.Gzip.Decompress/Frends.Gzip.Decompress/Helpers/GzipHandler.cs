@@ -29,6 +29,8 @@ internal static class GzipHandler
             string.IsNullOrWhiteSpace(input.TargetPath)
                 ? GetDefaultTarget(source, options.Tarball)
                 : input.TargetPath);
+        if (options.Tarball)
+            target = Path.TrimEndingDirectorySeparator(target);
 
         if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Target path must differ from the source path.");
@@ -120,30 +122,30 @@ internal static class GzipHandler
         if (File.Exists(target))
             throw new IOException($"Target path is a file: {target}");
 
-        await EnsureIsTarball(source, cancellationToken);
+        await ValidateTarball(source, cancellationToken);
 
-        // Overwrite into an existing directory merges the archive into it.
-        if (targetExists)
-        {
-            await ExtractTo(source, target, true, cancellationToken);
-            return;
-        }
-
-        // Extracted to a temporary directory first so a failure never leaves a partial target.
-        var temp = Path.Combine(directory ?? string.Empty, $".{Guid.NewGuid():N}.tmp");
+        var staging = Path.Combine(directory ?? string.Empty, $".{Guid.NewGuid():N}.tmp");
         try
         {
-            await ExtractTo(source, temp, false, cancellationToken);
-            Directory.Move(temp, target);
+            await ExtractTo(source, staging, cancellationToken);
+
+            if (targetExists)
+            {
+                EnsureNoReparsePoints(target);
+                MergeDirectory(staging, target);
+            }
+            else
+            {
+                Directory.Move(staging, target);
+            }
         }
-        catch
+        finally
         {
-            if (Directory.Exists(temp)) Directory.Delete(temp, true);
-            throw;
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
         }
     }
 
-    private static async Task EnsureIsTarball(string source, CancellationToken cancellationToken)
+    private static async Task ValidateTarball(string source, CancellationToken cancellationToken)
     {
         const int blockSize = 512;
         var header = new byte[blockSize];
@@ -159,10 +161,20 @@ internal static class GzipHandler
             throw new InvalidDataException($"Source file is not a valid gzip file: {source}", ex);
         }
 
-        if (read == blockSize && (header.All(b => b == 0) || HasValidTarChecksum(header))) return;
+        if (read != blockSize || (header.Any(b => b != 0) && !HasValidTarChecksum(header)))
+        {
+            throw new InvalidDataException(
+                $"Source file does not contain a tar archive: {source}. Disable Options.Tarball to decompress it as a regular file.");
+        }
 
-        throw new InvalidDataException(
-            $"Source file does not contain a tar archive: {source}. Disable Options.Tarball to decompress it as a regular file.");
+        await using var linkSourceStream = OpenSource(source);
+        await using var linkGzip = new GZipStream(linkSourceStream, CompressionMode.Decompress);
+        await using var reader = new TarReader(linkGzip);
+        while (await reader.GetNextEntryAsync(copyData: false, cancellationToken) is { } entry)
+        {
+            if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink)
+                throw new InvalidDataException("Tar archives containing symbolic or hard links are not supported.");
+        }
     }
 
     // The header checksum is the sum of all header bytes, with the checksum field itself counted as spaces.
@@ -184,13 +196,43 @@ internal static class GzipHandler
     private static async Task ExtractTo(
         string source,
         string destination,
-        bool overwrite,
         CancellationToken cancellationToken)
     {
         await using var sourceStream = OpenSource(source);
         await using var gzip = new GZipStream(sourceStream, CompressionMode.Decompress);
         Directory.CreateDirectory(destination);
-        await TarFile.ExtractToDirectoryAsync(gzip, destination, overwrite, cancellationToken);
+        await TarFile.ExtractToDirectoryAsync(gzip, destination, false, cancellationToken);
+    }
+
+    private static void EnsureNoReparsePoints(string directory)
+    {
+        var pending = new Stack<string>();
+        pending.Push(directory);
+        while (pending.TryPop(out var current))
+        {
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException($"Tarball overwrite does not support symbolic links or reparse points: {current}");
+
+            foreach (var entry in Directory.EnumerateFileSystemEntries(current))
+            {
+                if ((File.GetAttributes(entry) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException($"Tarball overwrite does not support symbolic links or reparse points: {entry}");
+                if (Directory.Exists(entry)) pending.Push(entry);
+            }
+        }
+    }
+
+    private static void MergeDirectory(string source, string destination)
+    {
+        foreach (var directory in Directory.EnumerateDirectories(source))
+        {
+            var targetDirectory = Path.Combine(destination, Path.GetFileName(directory));
+            Directory.CreateDirectory(targetDirectory);
+            MergeDirectory(directory, targetDirectory);
+        }
+
+        foreach (var file in Directory.EnumerateFiles(source))
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), true);
     }
 
     private static FileStream OpenSource(string source) => new(

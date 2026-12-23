@@ -11,6 +11,8 @@ public class Options
     /// <summary>
     /// Treat the decompressed data as a tar archive and extract it into the target directory.
     /// Ignored when InputType is Bytes. Archives created by the Compress task contain the original directory as their root folder.
+    /// Archives containing symbolic or hard links are rejected. When IfTargetFileExists is Overwrite, an existing
+    /// target directory containing symbolic links or other reparse points is rejected as well, to prevent writes outside the target.
     /// </summary>
     /// <example>false</example>
     [DefaultValue(false)]
@@ -27,7 +29,7 @@ public class Options
     /// What should happen if a file or directory with the same name already exists in the target location.
     /// Ignored when InputType is Bytes.
     /// * Throw - Throw an error and do not create the target
-    /// * Overwrite - Overwrite the target file, or extract into the existing target directory overwriting files with the same name
+    /// * Overwrite - Overwrite the target file, or merge extracted files into the existing target directory. Tarball merge failures can leave partial updates.
     /// * Rename - Append a number to the target name, for example report(1).csv
     /// </summary>
     /// <example>Overwrite</example>
