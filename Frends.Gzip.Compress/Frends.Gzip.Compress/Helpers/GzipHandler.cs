@@ -12,6 +12,8 @@ internal static class GzipHandler
         await using (var gzip = new GZipStream(output, CompressionLevel.Optimal, true))
         {
             await gzip.WriteAsync(source, cancellationToken);
+            if (source.Length == 0)
+                await gzip.FlushAsync(cancellationToken);
         }
 
         return output.ToArray();
@@ -34,11 +36,13 @@ internal static class GzipHandler
             string.IsNullOrWhiteSpace(input.TargetPath)
                 ? source + (options.Tarball ? ".tar.gz" : ".gz")
                 : input.TargetPath);
+        var resolvedSource = ResolvePath(source);
+        var resolvedTarget = ResolvePath(target);
 
-        if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+        if (Path.GetRelativePath(resolvedSource, resolvedTarget) == ".")
             throw new ArgumentException("Target path must differ from the source path.");
 
-        if (sourceIsDirectory && IsSameOrChildPath(source, target))
+        if (sourceIsDirectory && IsSameOrChildPath(resolvedSource, resolvedTarget))
             throw new ArgumentException("Target path cannot be inside the source directory when creating a tarball.");
 
         var directory = Path.GetDirectoryName(target);
@@ -83,6 +87,11 @@ internal static class GzipHandler
                         81920,
                         true);
                     await sourceStream.CopyToAsync(gzip, cancellationToken);
+                    if (sourceStream.Position == 0)
+                    {
+                        await gzip.WriteAsync(ReadOnlyMemory<byte>.Empty, cancellationToken);
+                        await gzip.FlushAsync(cancellationToken);
+                    }
                 }
             }
 
@@ -195,6 +204,27 @@ internal static class GzipHandler
                (!Path.IsPathRooted(relativePath) &&
                 relativePath != ".." &&
                 !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    }
+
+    private static string ResolvePath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(fullPath) ?? throw new ArgumentException("Path must be rooted.", nameof(path));
+        var currentPath = root;
+        var separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
+
+        foreach (var segment in fullPath[root.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var candidate = Path.Combine(currentPath, segment);
+            FileSystemInfo info = Directory.Exists(candidate)
+                ? new DirectoryInfo(candidate)
+                : new FileInfo(candidate);
+            currentPath = info.Exists
+                ? info.ResolveLinkTarget(true)?.FullName ?? candidate
+                : candidate;
+        }
+
+        return Path.GetFullPath(currentPath);
     }
 
     // Number is inserted before all extensions, e.g. report.csv.gz -> report(1).csv.gz

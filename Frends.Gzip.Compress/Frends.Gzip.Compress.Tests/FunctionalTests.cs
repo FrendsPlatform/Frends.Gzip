@@ -116,6 +116,19 @@ internal class FunctionalTests : TestBase
     }
 
     [Test]
+    public async Task File_ShouldCompressEmptyContent()
+    {
+        var source = WriteSource("empty.txt", string.Empty);
+
+        var result = await Gzip.Compress(FileInput(source), new Options(), CancellationToken.None);
+
+        Assert.That(result.Success, Is.True);
+        var compressed = await File.ReadAllBytesAsync(result.Path);
+        Assert.That(compressed.Length, Is.GreaterThan(0));
+        Assert.That(DecompressBytes(compressed), Is.Empty);
+    }
+
+    [Test]
     public async Task File_ExistingTarget_ThrowShouldFailAndKeepTarget()
     {
         var source = WriteSource("exists.txt", "new");
@@ -175,6 +188,45 @@ internal class FunctionalTests : TestBase
     }
 
     [Test]
+    public void File_TargetViaDirectoryLinkToSource_ShouldThrowAndKeepSource()
+    {
+        var sourceDirectory = Path.Combine(TestDir, "real");
+        Directory.CreateDirectory(sourceDirectory);
+        var source = WriteSource(Path.Combine("real", "same.txt"), "keep");
+        var aliasDirectory = Path.Combine(TestDir, "alias");
+        CreateDirectoryLinkOrIgnore(aliasDirectory, sourceDirectory);
+
+        Assert.ThrowsAsync<ArgumentException>(() => Gzip.Compress(
+            FileInput(source, Path.Combine(aliasDirectory, Path.GetFileName(source))),
+            new Options
+            {
+                DeleteSource = true,
+                IfTargetFileExists = FileExistsAction.Overwrite,
+            },
+            CancellationToken.None));
+
+        Assert.That(File.ReadAllText(source), Is.EqualTo("keep"));
+    }
+
+    [Test]
+    public void Directory_TarballTargetViaDirectoryLink_ShouldThrowAndKeepSource()
+    {
+        var source = Path.Combine(TestDir, "input");
+        Directory.CreateDirectory(source);
+        var sourceFile = Path.Combine(source, "data.txt");
+        File.WriteAllText(sourceFile, "keep");
+        var aliasDirectory = Path.Combine(TestDir, "alias");
+        CreateDirectoryLinkOrIgnore(aliasDirectory, source);
+
+        Assert.ThrowsAsync<ArgumentException>(() => Gzip.Compress(
+            FileInput(source, Path.Combine(aliasDirectory, "archive.tar.gz")),
+            new Options { Tarball = true, DeleteSource = true },
+            CancellationToken.None));
+
+        Assert.That(File.ReadAllText(sourceFile), Is.EqualTo("keep"));
+    }
+
+    [Test]
     public async Task Bytes_ShouldCompressInMemory()
     {
         var bytes = "hello gzip hello gzip hello gzip"u8.ToArray();
@@ -191,6 +243,34 @@ internal class FunctionalTests : TestBase
         Assert.That(result.Data[0], Is.EqualTo(0x1f));
         Assert.That(result.Data[1], Is.EqualTo(0x8b));
         Assert.That(Decompress(result.Data), Is.EqualTo("hello gzip hello gzip hello gzip"));
+    }
+
+    [Test]
+    public async Task Bytes_ShouldCompressEmptyContent()
+    {
+        var input = new Input
+        {
+            InputType = InputType.Bytes,
+            SourceBytes = [],
+        };
+
+        var result = await Gzip.Compress(input, new Options(), CancellationToken.None);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Data.Length, Is.GreaterThan(0));
+        Assert.That(DecompressBytes(result.Data), Is.Empty);
+    }
+
+    private static void CreateDirectoryLinkOrIgnore(string linkPath, string targetPath)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(linkPath, targetPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Ignore($"Directory symbolic links are unavailable: {ex.Message}");
+        }
     }
 
     private static string Decompress(byte[] data)

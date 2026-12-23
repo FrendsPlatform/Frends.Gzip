@@ -31,7 +31,7 @@ public class Input
     /// </summary>
     /// <example>#result[ReadFile].Data</example>
     [UIHint(nameof(InputType), "", InputType.Bytes)]
-    [RequiredIf(nameof(InputType), InputType.Bytes)]
+    [RequiredIf(nameof(InputType), InputType.Bytes, AllowEmptyCollection = true)]
     [DisplayFormat(DataFormatString = "Expression")]
     public byte[] SourceBytes { get; set; } = [];
 
