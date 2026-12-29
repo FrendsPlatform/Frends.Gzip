@@ -1,0 +1,12 @@
+﻿[
+  {
+    "Task": "Frends.Gzip.Compress",
+    "Migrations": [
+      {
+        "Version": "1.0.0",
+        "Description": "",
+        "Migration": []
+      }
+    ]
+  }
+]
