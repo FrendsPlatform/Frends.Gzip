@@ -5,6 +5,7 @@ Frends tasks for Gzip related operations.
 # Tasks
 
 - [Frends.Gzip.Compress](Frends.Gzip.Compress/README.md)
+- [Frends.Gzip.Decompress](Frends.Gzip.Decompress/README.md)
 
 # Contributing
 
